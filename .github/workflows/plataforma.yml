@@ -1,0 +1,91 @@
+name: Plataforma (pruebas y paquete Windows)
+
+# - Pruebas de humo de las tres herramientas y de la plataforma unificada (Linux).
+# - Paquete portable para Windows (Python incluido), probado en un Windows real:
+#   se arranca iniciar_plataforma.bat y se comprueba que la web responde.
+# - Al publicar una etiqueta v* (p. ej. v1.0.0) el zip se adjunta a una Release.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest
+      - run: pytest -q
+
+  paquete-windows:
+    runs-on: windows-latest
+    needs: pruebas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Construir paquete portable
+        run: python empaquetado/construir_portable.py --salida dist
+
+      - name: Probar el paquete (descomprimir y abrir con el .bat)
+        shell: pwsh
+        run: |
+          Expand-Archive dist/TRUSS-CYTILAND-Plataforma-Windows.zip -DestinationPath prueba
+          $dir = Resolve-Path prueba/TRUSS-CYTILAND-Plataforma-Windows
+          # 1) Las tres herramientas cargan la demo sin errores con el Python incluido
+          $py = Join-Path $dir "python/python.exe"
+          $env:SUITE_DATOS_DIR = Join-Path $dir "datos"
+          @'
+          import sys
+          from pathlib import Path
+          from streamlit.testing.v1 import AppTest
+          raiz = Path(sys.argv[1])
+          at = AppTest.from_file(str(raiz / "plataforma.py"), default_timeout=300).run()
+          assert not at.exception, [e.value for e in at.exception]
+          for m in ["01-auditor-recaudaciones", "02-gestor-contratos", "03-optimizador-rutas"]:
+              at.switch_page(str(raiz / m / "app.py")).run()
+              next(b for b in at.button if "demostración" in str(b.label)).click().run()
+              assert not at.exception, (m, [e.value for e in at.exception])
+              print("OK", m)
+          '@ | Set-Content humo.py
+          & $py humo.py $dir
+          if ($LASTEXITCODE -ne 0) { throw "Prueba de humo fallida" }
+          Remove-Item Env:SUITE_DATOS_DIR
+          # 2) El .bat arranca el servidor
+          $p = Start-Process cmd.exe -ArgumentList "/c", "`"$dir\iniciar_plataforma.bat`"" -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 2
+            try { $r = Invoke-WebRequest http://localhost:8501/_stcore/health -UseBasicParsing; $ok = ($r.Content -eq "ok") } catch {}
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "iniciar_plataforma.bat no arranco la plataforma" }
+          Write-Host "OK iniciar_plataforma.bat"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRUSS-CYTILAND-Plataforma-Windows
+          path: dist/TRUSS-CYTILAND-Plataforma-Windows.zip
+          retention-days: 30
+
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create "${{ github.ref_name }}" dist/TRUSS-CYTILAND-Plataforma-Windows.zip `
+            --title "Plataforma TRUSS & CYTILAND ${{ github.ref_name }}" `
+            --notes "Paquete portable para Windows (x64) con Python incluido. Descomprime y abre iniciar_plataforma.bat. Guia en el README."

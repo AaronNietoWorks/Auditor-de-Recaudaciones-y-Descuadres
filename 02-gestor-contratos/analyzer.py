@@ -20,12 +20,18 @@ import json
 import re
 import unicodedata
 from datetime import date, datetime
+import os
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-CONFIG_PATH = Path(__file__).resolve().parent / "config_columnas.json"
+# Carpeta de datos: junto al código o, si se define SUITE_DATOS_DIR (lo hace la plataforma
+# unificada), en <SUITE_DATOS_DIR>/<carpeta del módulo>. Nunca se versiona.
+_CARPETA_DATOS = (Path(os.environ["SUITE_DATOS_DIR"]) / Path(__file__).resolve().parent.name
+                  if os.environ.get("SUITE_DATOS_DIR") else Path(__file__).resolve().parent)
+_CARPETA_DATOS.mkdir(parents=True, exist_ok=True)
+CONFIG_PATH = _CARPETA_DATOS / "config_columnas.json"
 
 # --------------------------------------------------------------------------- #
 # 1. Definición de los tres listados y mapeo de columnas

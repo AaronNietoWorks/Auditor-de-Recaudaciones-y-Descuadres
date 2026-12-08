@@ -12,9 +12,51 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-import analyzer as az
-import database as db
-import sample_data
+
+def _modulos_propios(*nombres: str):
+    """Importa analyzer/database/sample_data de ESTA carpeta con un nombre único.
+
+    Así la herramienta funciona igual sola (``streamlit run app.py``) que dentro de
+    la plataforma unificada, donde conviven tres módulos llamados ``analyzer``.
+    """
+    import importlib.util
+    import sys
+    import threading
+    import types
+    from pathlib import Path
+
+    carpeta = Path(__file__).resolve().parent
+    prefijo = "suite_" + carpeta.name.replace("-", "_") + "__"
+    estado = sys.modules.setdefault("_suite_carga", types.ModuleType("_suite_carga"))
+    with estado.__dict__.setdefault("lock", threading.RLock()):
+        previos = {n: sys.modules.get(n) for n in nombres}
+        modulos = []
+        try:
+            for nombre in nombres:
+                clave = prefijo + nombre
+                mod = sys.modules.get(clave)
+                if mod is None:
+                    spec = importlib.util.spec_from_file_location(clave, carpeta / f"{nombre}.py")
+                    mod = importlib.util.module_from_spec(spec)
+                    sys.modules[clave] = mod
+                    sys.modules[nombre] = mod  # alias temporal para imports entre hermanos
+                    try:
+                        spec.loader.exec_module(mod)
+                    except BaseException:
+                        sys.modules.pop(clave, None)
+                        raise
+                sys.modules[nombre] = mod
+                modulos.append(mod)
+        finally:
+            for nombre, previo in previos.items():
+                if previo is None:
+                    sys.modules.pop(nombre, None)
+                else:
+                    sys.modules[nombre] = previo
+    return modulos
+
+
+az, db, sample_data = _modulos_propios("analyzer", "database", "sample_data")
 
 EMPRESA = "TRUSS & CYTILAND"
 NOMBRE_APP = "Gestor de Contratos y Préstamos"

@@ -13,9 +13,51 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-import analyzer as az
-import database as db
-import sample_data
+
+def _modulos_propios(*nombres: str):
+    """Importa analyzer/database/sample_data de ESTA carpeta con un nombre único.
+
+    Así la herramienta funciona igual sola (``streamlit run app.py``) que dentro de
+    la plataforma unificada, donde conviven tres módulos llamados ``analyzer``.
+    """
+    import importlib.util
+    import sys
+    import threading
+    import types
+    from pathlib import Path
+
+    carpeta = Path(__file__).resolve().parent
+    prefijo = "suite_" + carpeta.name.replace("-", "_") + "__"
+    estado = sys.modules.setdefault("_suite_carga", types.ModuleType("_suite_carga"))
+    with estado.__dict__.setdefault("lock", threading.RLock()):
+        previos = {n: sys.modules.get(n) for n in nombres}
+        modulos = []
+        try:
+            for nombre in nombres:
+                clave = prefijo + nombre
+                mod = sys.modules.get(clave)
+                if mod is None:
+                    spec = importlib.util.spec_from_file_location(clave, carpeta / f"{nombre}.py")
+                    mod = importlib.util.module_from_spec(spec)
+                    sys.modules[clave] = mod
+                    sys.modules[nombre] = mod  # alias temporal para imports entre hermanos
+                    try:
+                        spec.loader.exec_module(mod)
+                    except BaseException:
+                        sys.modules.pop(clave, None)
+                        raise
+                sys.modules[nombre] = mod
+                modulos.append(mod)
+        finally:
+            for nombre, previo in previos.items():
+                if previo is None:
+                    sys.modules.pop(nombre, None)
+                else:
+                    sys.modules[nombre] = previo
+    return modulos
+
+
+az, db, sample_data = _modulos_propios("analyzer", "database", "sample_data")
 
 EMPRESA = "TRUSS & CYTILAND"
 NOMBRE_APP = "Auditoría de Recaudaciones y Descuadres"
@@ -144,7 +186,7 @@ def firma_df(df: pd.DataFrame, nombre: str) -> str:
 db.init_db()
 for clave, defecto in {
     "raw_df": None, "raw_nombre": None, "lote_base": None,
-    "avisos": [], "mensaje": None, "plantilla_aplicada": None,
+    "avisos_lote": [], "mensaje": None, "plantilla_aplicada": None,
 }.items():
     st.session_state.setdefault(clave, defecto)
 
@@ -171,7 +213,7 @@ def procesar(df_raw: pd.DataFrame, mapeo: dict, origen: str) -> None:
         base, st.session_state.get("margen_ok", 2.0), st.session_state.get("umbral_critico", 15.0))
     res = db.guardar_registros(clasificado, origen=origen)
     st.session_state.lote_base = base
-    st.session_state.avisos = avisos
+    st.session_state.avisos_lote = avisos
     st.session_state.mensaje = (
         "success",
         f"**{origen}** analizado: {num(len(base))} operaciones. Histórico actualizado "
@@ -291,7 +333,7 @@ if st.session_state.mensaje:
     tipo, texto = st.session_state.mensaje
     getattr(st, tipo)(texto)
     st.session_state.mensaje = None
-for aviso in st.session_state.avisos:
+for aviso in st.session_state.avisos_lote:
     st.warning(aviso)
 
 # --------------------------------------------------------------------------- #

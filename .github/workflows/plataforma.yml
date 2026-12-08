@@ -3,13 +3,14 @@ name: Plataforma (pruebas y paquete Windows)
 # - Pruebas de humo de las tres herramientas y de la plataforma unificada (Linux).
 # - Paquete portable para Windows (Python incluido), probado en un Windows real:
 #   se arranca iniciar_plataforma.bat y se comprueba que la web responde.
-# - Al publicar una etiqueta v* (p. ej. v1.0.0) el zip se adjunta a una Release.
+# - Al publicar una Release en GitHub (p. ej. v1.0.0) el zip se adjunta a ella.
 
 on:
   pull_request:
   push:
     branches: [main]
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -80,12 +81,9 @@ jobs:
           path: dist/TRUSS-CYTILAND-Plataforma-Windows.zip
           retention-days: 30
 
-      - name: Publicar Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Adjuntar el zip a la Release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: |
-          gh release create "${{ github.ref_name }}" dist/TRUSS-CYTILAND-Plataforma-Windows.zip `
-            --title "Plataforma TRUSS & CYTILAND ${{ github.ref_name }}" `
-            --notes "Paquete portable para Windows (x64) con Python incluido. Descomprime y abre iniciar_plataforma.bat. Guia en el README."
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/TRUSS-CYTILAND-Plataforma-Windows.zip --clobber --repo "${{ github.repository }}"

@@ -4,6 +4,8 @@ Suite modular de herramientas en Python/Streamlit para la gestión diaria de una
 
 ## 🧩 Plataforma unificada
 
+✅ [**Demo en vivo de la plataforma**](https://truss-cytiland-plataforma.streamlit.app/)
+
 Las tres herramientas se usan desde **una sola aplicación** (`plataforma.py`) con navegación superior: **Inicio · Auditoría de Recaudaciones · Contratos y Préstamos · Rutas y Averías**. Cada herramienta conserva su lógica y sigue pudiendo ejecutarse sola (y sus demos individuales siguen funcionando).
 
 ```bash
@@ -33,7 +35,7 @@ Si Windows SmartScreen avisa, pulsa *Más información → Ejecutar de todas for
 
 **Copias de seguridad, cambio de PC y actualizaciones:** todo lo que importa está en la carpeta `datos\`. Para pasar a otro PC o actualizar a una versión nueva, descomprime la nueva versión y copia dentro tu carpeta `datos\` anterior.
 
-**Generar el paquete tú mismo:** `python empaquetado/construir_portable.py` (funciona desde Windows, Linux o macOS; descarga Python para Windows del paquete NuGet oficial y las ruedas `win_amd64` de PyPI). Al publicar una etiqueta `v*`, GitHub Actions lo construye, lo prueba en Windows y lo adjunta a la Release.
+**Generar el paquete tú mismo:** `python empaquetado/construir_portable.py` (funciona desde Windows, Linux o macOS; descarga Python para Windows del paquete NuGet oficial y las ruedas `win_amd64` de PyPI). Al publicar una Release en GitHub (*Releases → Draft a new release*, etiqueta p. ej. `v1.0.0`), GitHub Actions construye el zip, lo prueba en Windows y lo adjunta a esa Release en unos 3 minutos.
 
 ## Herramientas
 

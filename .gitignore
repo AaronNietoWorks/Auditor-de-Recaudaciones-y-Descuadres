@@ -38,3 +38,8 @@ desktop.ini
 .vscode/
 .idea/
 ~$*
+
+# Plataforma unificada: datos locales, Python portable y paquetes generados
+datos/
+python/
+dist/

@@ -16,11 +16,17 @@ from __future__ import annotations
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
+import os
 from pathlib import Path
 
 import pandas as pd
 
-DB_PATH = Path(__file__).resolve().parent / "optimizador_rutas.db"
+# Carpeta de datos: junto al código o, si se define SUITE_DATOS_DIR (lo hace la plataforma
+# unificada), en <SUITE_DATOS_DIR>/<carpeta del módulo>. Nunca se versiona.
+_CARPETA_DATOS = (Path(os.environ["SUITE_DATOS_DIR"]) / Path(__file__).resolve().parent.name
+                  if os.environ.get("SUITE_DATOS_DIR") else Path(__file__).resolve().parent)
+_CARPETA_DATOS.mkdir(parents=True, exist_ok=True)
+DB_PATH = _CARPETA_DATOS / "optimizador_rutas.db"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS parque (
